@@ -7,15 +7,28 @@ import SwiftUI
 final class OverlayController {
     private let state: AppState
     private var panel: OverlayPanel?
-    private var cancellable: AnyCancellable?
-    private let shadowPadding: CGFloat = 40
+    private var cancellables = Set<AnyCancellable>()
 
     init(state: AppState) {
         self.state = state
-        self.cancellable = state.settings.$style
+
+        state.settings.$style
             .sink { [weak self] _ in
                 Task { @MainActor in self?.layout() }
             }
+            .store(in: &cancellables)
+
+        state.$isRunning
+            .sink { [weak self] _ in
+                Task { @MainActor in self?.layout() }
+            }
+            .store(in: &cancellables)
+
+        state.$isPreparing
+            .sink { [weak self] _ in
+                Task { @MainActor in self?.layout() }
+            }
+            .store(in: &cancellables)
     }
 
     func show() {
@@ -31,7 +44,7 @@ final class OverlayController {
     }
 
     private func build() {
-        let initial = NSRect(x: 0, y: 0, width: 640, height: 240)
+        let initial = NSRect(x: 0, y: 0, width: 1_024, height: 60)
         let panel = OverlayPanel(contentRect: initial)
         let hosting = NSHostingView(
             rootView: OverlayView()
@@ -50,24 +63,43 @@ final class OverlayController {
         let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1_440, height: 900)
         let style = state.settings.style
         let metrics = CaptionMetrics(style: style, screenWidth: visible.width)
-        let frameWidth = metrics.panelWidth + shadowPadding * 2
-        let frameHeight = metrics.panelHeight + shadowPadding * 2
-        let x = visible.midX - frameWidth / 2
-        let margin = CGFloat(style.screenMargin)
-        let y: CGFloat
+        let active = state.isRunning || state.isPreparing || state.isPreviewMode
+        let width = metrics.panelWidth
+        let height = active ? metrics.panelHeight : metrics.idleHeight
 
-        switch style.position {
-        case .bottom:
-            y = visible.minY + margin - shadowPadding
-        case .center:
-            y = visible.midY - frameHeight / 2
-        case .top:
-            y = visible.maxY - margin + shadowPadding - frameHeight
-        }
-
-        let frame = NSRect(x: x, y: y, width: frameWidth, height: frameHeight)
+        let origin = overlayOrigin(style: style, visible: visible, width: width, height: height)
+        let frame = NSRect(x: origin.x, y: origin.y, width: width, height: height)
         panel.setFrame(frame, display: true)
         panel.contentView?.frame = NSRect(origin: .zero, size: frame.size)
+        panel.invalidateShadow()
+    }
+
+    private func overlayOrigin(
+        style: CaptionStyle,
+        visible: NSRect,
+        width: CGFloat,
+        height: CGFloat
+    ) -> CGPoint {
+        if let centerX = style.customCenterX, let centerY = style.customCenterY {
+            let candidate = CGPoint(x: centerX - width / 2, y: centerY - height / 2)
+            let frame = NSRect(origin: candidate, size: CGSize(width: width, height: height))
+            if NSScreen.screens.contains(where: { $0.visibleFrame.intersects(frame) }) {
+                return candidate
+            }
+        }
+
+        let x = visible.midX - width / 2
+        let margin = CGFloat(style.screenMargin)
+        let y: CGFloat
+        switch style.position {
+        case .bottom:
+            y = visible.minY + margin
+        case .center:
+            y = visible.midY - height / 2
+        case .top:
+            y = visible.maxY - margin - height
+        }
+        return CGPoint(x: x, y: y)
     }
 }
 
@@ -82,18 +114,22 @@ final class OverlayPanel: NSPanel {
         appearance = NSAppearance(named: .darkAqua)
         isOpaque = false
         backgroundColor = .clear
-        hasShadow = false
-        level = .screenSaver
+        hasShadow = true
         collectionBehavior = [
             .canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle,
         ]
-        ignoresMouseEvents = true
+        ignoresMouseEvents = false
         hidesOnDeactivate = false
-        isMovable = false
+        isMovable = true
+        isMovableByWindowBackground = false
         isReleasedWhenClosed = false
+        isFloatingPanel = true
+        becomesKeyOnlyIfNeeded = true
+        // isFloatingPanel resets the level, so raise the panel afterwards.
+        level = .screenSaver
     }
 
-    override var canBecomeKey: Bool { false }
+    override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 }
 
@@ -103,14 +139,23 @@ struct OverlayView: View {
 
     var body: some View {
         let metrics = CaptionMetrics(style: settings.style, screenWidth: state.screenWidth)
+        let phase: CaptionBarPhase = state.isPreparing
+            ? .preparing
+            : (state.isRunning || state.isPreviewMode ? .live : .idle)
+
         CaptionBarView(
+            phase: phase,
             lines: state.captionLines,
             level: state.level,
             modelName: state.selectedModel.shortName,
             style: settings.style,
-            metrics: metrics
+            metrics: metrics,
+            isInteractive: !state.isPreviewMode,
+            preparingStatus: state.prepareStatus,
+            onToggle: { state.toggle() },
+            onClose: { state.closeOverlay() },
+            onSettings: { state.openSettings(.appearance) },
+            onMoved: { center in settings.setCustomCenter(center) }
         )
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }

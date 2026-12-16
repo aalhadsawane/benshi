@@ -59,6 +59,8 @@ public struct EngineOptions: Sendable, Equatable {
     public var languageCode: String = "en-US"
     public var nemotronChunkMs: Int = 1_120
     public var cohereTranscriptMode: CohereTranscriptMode = .verbatim
+    /// When false, engines must never fetch missing weights/assets.
+    public var allowsDownloads: Bool = true
 
     public init() {}
 }
@@ -68,6 +70,7 @@ public enum ASRModel: String, CaseIterable, Identifiable, Sendable, Codable {
     case nemotronEnglish = "nemotron-en"
     case nemotronMultilingual = "nemotron-multi"
     case cohereNano = "cohere-nano"
+    case appleSpeech = "apple-speech"
 
     public var id: String { rawValue }
 
@@ -77,6 +80,7 @@ public enum ASRModel: String, CaseIterable, Identifiable, Sendable, Codable {
         case .nemotronEnglish: return "Nemotron Streaming 0.6B"
         case .nemotronMultilingual: return "Nemotron Streaming Multilingual 0.6B"
         case .cohereNano: return "Cohere Transcribe 2.0 Nano"
+        case .appleSpeech: return "Apple SpeechAnalyzer"
         }
     }
 
@@ -86,6 +90,7 @@ public enum ASRModel: String, CaseIterable, Identifiable, Sendable, Codable {
         case .nemotronEnglish: return "NEMOTRON 0.6B"
         case .nemotronMultilingual: return "NEMOTRON MULTI"
         case .cohereNano: return "COHERE NANO"
+        case .appleSpeech: return "APPLE SPEECH"
         }
     }
 
@@ -95,6 +100,7 @@ public enum ASRModel: String, CaseIterable, Identifiable, Sendable, Codable {
         case .nemotronEnglish: return "BALANCED"
         case .nemotronMultilingual: return "8 LANGUAGES"
         case .cohereNano: return "ACCURACY"
+        case .appleSpeech: return "BUILT-IN"
         }
     }
 
@@ -104,6 +110,8 @@ public enum ASRModel: String, CaseIterable, Identifiable, Sendable, Codable {
         case .nemotronEnglish: return "Larger English model, higher accuracy at 560 ms chunks."
         case .nemotronMultilingual: return "Streaming captions in eight languages, all on-device."
         case .cohereNano: return "New 450M model, 14 languages with auto-detection. Rolling accuracy mode."
+        case .appleSpeech:
+            return "Zero-download Apple speech model. System-managed assets, high accuracy and long-form."
         }
     }
 
@@ -112,6 +120,7 @@ public enum ASRModel: String, CaseIterable, Identifiable, Sendable, Codable {
         case .parakeetEou, .nemotronEnglish: return "English"
         case .nemotronMultilingual: return "EN · ES · FR · IT · PT · DE · ZH · JA"
         case .cohereNano: return "14 languages · auto-detect"
+        case .appleSpeech: return "30 locales · 10 languages"
         }
     }
 
@@ -121,6 +130,7 @@ public enum ASRModel: String, CaseIterable, Identifiable, Sendable, Codable {
         case .nemotronEnglish: return "560 ms"
         case .nemotronMultilingual: return "0.56–2.24 s"
         case .cohereNano: return "~1 s rolling"
+        case .appleSpeech: return "streaming"
         }
     }
 
@@ -130,8 +140,27 @@ public enum ASRModel: String, CaseIterable, Identifiable, Sendable, Codable {
         case .nemotronEnglish: return "~600 MB"
         case .nemotronMultilingual: return "~600 MB per variant"
         case .cohereNano: return "~515 MB"
+        case .appleSpeech: return "Built-in · 0 MB"
         }
     }
+
+    public var isBuiltIn: Bool {
+        self == .appleSpeech
+    }
+
+    public var supportsLanguageSelection: Bool {
+        self == .nemotronMultilingual || self == .appleSpeech
+    }
+
+    public var supportsChunkTiers: Bool {
+        self == .nemotronMultilingual
+    }
+
+    public var supportsTranscriptMode: Bool {
+        self == .cohereNano
+    }
+
+    public var isAvailable: Bool { true }
 
     public var languageOptions: [ModelLanguage] {
         switch self {
@@ -165,22 +194,41 @@ public enum ASRModel: String, CaseIterable, Identifiable, Sendable, Codable {
                 ModelLanguage("vi", "Vietnamese"),
                 ModelLanguage("ko", "Korean"),
             ]
+        case .appleSpeech:
+            return [
+                ModelLanguage("en-US", "English (US)"),
+                ModelLanguage("en-GB", "English (UK)"),
+                ModelLanguage("en-AU", "English (Australia)"),
+                ModelLanguage("en-CA", "English (Canada)"),
+                ModelLanguage("en-IN", "English (India)"),
+                ModelLanguage("en-IE", "English (Ireland)"),
+                ModelLanguage("en-NZ", "English (New Zealand)"),
+                ModelLanguage("en-SG", "English (Singapore)"),
+                ModelLanguage("en-ZA", "English (South Africa)"),
+                ModelLanguage("es-ES", "Spanish (Spain)"),
+                ModelLanguage("es-MX", "Spanish (Mexico)"),
+                ModelLanguage("es-US", "Spanish (US)"),
+                ModelLanguage("es-CL", "Spanish (Chile)"),
+                ModelLanguage("fr-FR", "French (France)"),
+                ModelLanguage("fr-CA", "French (Canada)"),
+                ModelLanguage("fr-BE", "French (Belgium)"),
+                ModelLanguage("fr-CH", "French (Switzerland)"),
+                ModelLanguage("de-DE", "German (Germany)"),
+                ModelLanguage("de-AT", "German (Austria)"),
+                ModelLanguage("de-CH", "German (Switzerland)"),
+                ModelLanguage("it-IT", "Italian (Italy)"),
+                ModelLanguage("it-CH", "Italian (Switzerland)"),
+                ModelLanguage("pt-BR", "Portuguese (Brazil)"),
+                ModelLanguage("pt-PT", "Portuguese (Portugal)"),
+                ModelLanguage("ja-JP", "Japanese"),
+                ModelLanguage("ko-KR", "Korean"),
+                ModelLanguage("zh-CN", "Chinese (Simplified)"),
+                ModelLanguage("zh-TW", "Chinese (Taiwan)"),
+                ModelLanguage("zh-HK", "Chinese (Hong Kong)"),
+                ModelLanguage("yue-CN", "Cantonese"),
+            ]
         }
     }
-
-    public var supportsLanguageSelection: Bool {
-        self == .nemotronMultilingual
-    }
-
-    public var supportsChunkTiers: Bool {
-        self == .nemotronMultilingual
-    }
-
-    public var supportsTranscriptMode: Bool {
-        self == .cohereNano
-    }
-
-    public var isAvailable: Bool { true }
 }
 
 public enum ASREngineFactory {
@@ -200,6 +248,11 @@ public enum ASREngineFactory {
             )
         case .cohereNano:
             return CohereNanoEngine(transcriptMode: options.cohereTranscriptMode)
+        case .appleSpeech:
+            return AppleSpeechEngine(
+                languageCode: options.languageCode,
+                allowsDownloads: options.allowsDownloads
+            )
         }
     }
 }

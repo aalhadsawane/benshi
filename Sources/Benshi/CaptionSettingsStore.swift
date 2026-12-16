@@ -32,12 +32,15 @@ struct ModelOptions: Codable, Equatable {
     var languageCode: String = "en-US"
     var nemotronChunkMs: Int = 1_120
     var cohereTranscriptMode: CohereTranscriptMode = .verbatim
+    /// Privacy switch: when false, missing models/assets are never fetched.
+    var allowsDownloads: Bool = true
 
     func engineOptions() -> EngineOptions {
         var options = EngineOptions()
         options.languageCode = languageCode
         options.nemotronChunkMs = nemotronChunkMs
         options.cohereTranscriptMode = cohereTranscriptMode
+        options.allowsDownloads = allowsDownloads
         return options
     }
 
@@ -52,6 +55,8 @@ struct ModelOptions: Codable, Equatable {
         cohereTranscriptMode =
             try container.decodeIfPresent(CohereTranscriptMode.self, forKey: .cohereTranscriptMode)
             ?? .verbatim
+        allowsDownloads =
+            try container.decodeIfPresent(Bool.self, forKey: .allowsDownloads) ?? true
     }
 }
 
@@ -103,6 +108,40 @@ final class CaptionSettingsStore: ObservableObject {
 
     func resetAppearance() {
         style = CaptionStyle()
+    }
+
+    func resetLayout() {
+        var updated = style
+        let defaults = CaptionStyle()
+        updated.maxLines = defaults.maxLines
+        updated.panelWidth = defaults.panelWidth
+        updated.position = defaults.position
+        updated.screenMargin = defaults.screenMargin
+        updated.customCenterX = nil
+        updated.customCenterY = nil
+        style = updated
+    }
+
+    func setPosition(_ position: CaptionPosition) {
+        var updated = style
+        updated.position = position
+        updated.customCenterX = nil
+        updated.customCenterY = nil
+        style = updated
+    }
+
+    func setCustomCenter(_ center: CGPoint) {
+        let x = Double(center.x)
+        let y = Double(center.y)
+        guard style.customCenterX != x || style.customCenterY != y else { return }
+        style.customCenterX = x
+        style.customCenterY = y
+    }
+
+    func clearCustomCenter() {
+        guard style.customCenterX != nil || style.customCenterY != nil else { return }
+        style.customCenterX = nil
+        style.customCenterY = nil
     }
 
     private func save() {

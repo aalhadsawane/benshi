@@ -48,6 +48,8 @@ public enum ModelStorage {
         case .cohereNano:
             return modelsDirectory().appendingPathComponent(
                 "cohere-transcribe-2.0-nano", isDirectory: true)
+        case .appleSpeech:
+            return modelsDirectory().appendingPathComponent("apple-speech", isDirectory: true)
         }
     }
 
@@ -94,6 +96,8 @@ public enum ModelStorage {
                 fileManager.fileExists(atPath: encoder.path)
                 && fileManager.fileExists(atPath: decoder.path)
                 && fileManager.fileExists(atPath: vocab.path)
+        case .appleSpeech:
+            installed = true
         }
 
         let bytes = installed ? directorySize(root) : 0
@@ -101,6 +105,7 @@ public enum ModelStorage {
     }
 
     public static func remove(_ model: ASRModel) throws {
+        guard !model.isBuiltIn else { return }
         let root = rootDirectory(for: model)
         if fileManager.fileExists(atPath: root.path) {
             try fileManager.removeItem(at: root)
@@ -194,6 +199,9 @@ public enum ModelDownloader {
             _ = try await ensureCohereModel { update in
                 onUpdate(update)
             }
+
+        case .appleSpeech:
+            onUpdate(DownloadUpdate(fraction: 1, message: "Apple SpeechAnalyzer is built in"))
         }
     }
 

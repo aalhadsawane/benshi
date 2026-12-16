@@ -156,12 +156,21 @@ public struct CaptionStyle: Codable, Equatable, Sendable {
     public var showHeader: Bool = true
     public var position: CaptionPosition = .bottom
     public var screenMargin: Double = 48
+    /// Center of the floating bar in screen coordinates once the user has
+    /// dragged it. When nil, the preset position/margin is used.
+    public var customCenterX: Double?
+    public var customCenterY: Double?
+
+    public var hasCustomCenter: Bool {
+        customCenterX != nil && customCenterY != nil
+    }
 
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
         case fontSize, fontDesign, fontWeight, maxLines, panelWidth, cornerRadius
         case tintOpacity, textColor, showHeader, position, screenMargin
+        case customCenterX, customCenterY
     }
 
     public init(from decoder: Decoder) throws {
@@ -191,6 +200,8 @@ public struct CaptionStyle: Codable, Equatable, Sendable {
         screenMargin =
             try container.decodeIfPresent(Double.self, forKey: .screenMargin)
             ?? defaults.screenMargin
+        customCenterX = try container.decodeIfPresent(Double.self, forKey: .customCenterX)
+        customCenterY = try container.decodeIfPresent(Double.self, forKey: .customCenterY)
     }
 
     /// Font used both for measuring line breaks and rendering the caption.

@@ -42,6 +42,16 @@ struct BenshiCLI {
             return
         }
 
+        if arguments.count >= 3, arguments[1] == "apple" {
+            let language = arguments.count >= 4 ? arguments[3] : "en-US"
+            await runTranscription(
+                url: URL(fileURLWithPath: arguments[2]),
+                engine: AppleSpeechEngine(languageCode: language),
+                label: "Apple SpeechAnalyzer (\(language))"
+            )
+            return
+        }
+
         if arguments.count >= 3, arguments[1] == "cohere-batch" {
             await runCohereBatch(url: URL(fileURLWithPath: arguments[2]))
             return
@@ -53,6 +63,7 @@ struct BenshiCLI {
             print("       benshi-cli nemotron-multi <language-code> <audio-file> [chunk-ms]")
             print("       benshi-cli cohere <audio-file>          (rolling engine, real-time paced)")
             print("       benshi-cli cohere-batch <audio-file>    (one-shot 35 s window)")
+            print("       benshi-cli apple <audio-file> [locale]  (built-in Apple SpeechAnalyzer)")
             print("       benshi-cli models")
             print("       benshi-cli format")
             exit(1)
@@ -83,7 +94,6 @@ struct BenshiCLI {
         label: String
     ) async {
         do {
-            BenshiLog.info("Loading \(url.path)")
             let samples = try loadSamples(url: url)
             let duration = Double(samples.count) / 16_000
             print(String(format: "Loaded %.1fs of audio", duration))

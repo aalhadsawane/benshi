@@ -20,9 +20,12 @@ final class AppState: ObservableObject {
     @Published var downloadProgress: [ASRModel: Double] = [:]
     @Published var downloadStatus: [ASRModel: String] = [:]
     @Published var modelErrors: [ASRModel: String] = [:]
+    @Published var isOverlayVisible = false
 
     let settings: CaptionSettingsStore
+    let isPreviewMode: Bool
 
+    private var settingsOpener: ((SettingsSection) -> Void)?
     private let capture = SystemAudioCapture()
     private var engine: (any StreamingEngine)?
     private var preparedModel: ASRModel?
@@ -40,7 +43,10 @@ final class AppState: ObservableObject {
     static let modelKey = "benshi.selectedModel"
 
     init(settings: CaptionSettingsStore? = nil) {
+        BenshiPrivacy.configureAppLogging()
+        let arguments = CommandLine.arguments
         self.settings = settings ?? CaptionSettingsStore()
+        self.isPreviewMode = arguments.contains("--preview")
 
         if let saved = UserDefaults.standard.string(forKey: Self.modelKey)
             .flatMap(ASRModel.init(rawValue:)),
@@ -63,7 +69,7 @@ final class AppState: ObservableObject {
             }
             .store(in: &cancellables)
 
-        if CommandLine.arguments.contains("--preview") {
+        if self.isPreviewMode {
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(1))
                 guard let self else { return }
@@ -73,18 +79,51 @@ final class AppState: ObservableObject {
                 self.reflow()
                 self.level = 0.12
                 self.status = "Preview"
-                if self.overlay == nil {
-                    self.overlay = OverlayController(state: self)
-                }
-                self.overlay?.show()
+                self.showOverlay()
             }
-        } else if CommandLine.arguments.contains("--autostart") {
+        } else if arguments.contains("--autostart") {
             Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !self.isRunning else { return }
                 await self.start()
             }
+        } else {
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self, !self.isOverlayVisible else { return }
+                self.showOverlay()
+            }
         }
+    }
+
+    // MARK: - Floating bar visibility
+
+    func showOverlay() {
+        if overlay == nil {
+            overlay = OverlayController(state: self)
+        }
+        overlay?.show()
+        isOverlayVisible = true
+    }
+
+    func closeOverlay() {
+        guard !isPreparing else { return }
+        overlay?.hide()
+        isOverlayVisible = false
+        if isRunning {
+            Task { await stop() }
+        }
+    }
+
+    // MARK: - Settings window
+
+    func registerSettingsOpener(_ opener: @escaping (SettingsSection) -> Void) {
+        settingsOpener = opener
+    }
+
+    func openSettings(_ section: SettingsSection = .appearance) {
+        settings.settingsSection = section
+        settingsOpener?(section)
     }
 
     // MARK: - Derived layout
@@ -132,6 +171,13 @@ final class AppState: ObservableObject {
 
     func start() async {
         guard !isRunning, !isPreparing else { return }
+
+        if let reason = offlineBlockReason() {
+            showOverlay()
+            fail(ModelUnavailableOfflineError(reason))
+            return
+        }
+
         isPreparing = true
         lastError = nil
         rawTranscript = ""
@@ -139,6 +185,7 @@ final class AppState: ObservableObject {
         captionLines = []
         prepareStatus = "Preparing \(selectedModel.displayName)…"
         status = prepareStatus
+        showOverlay()
 
         audioContinuation?.finish()
         audioContinuation = nil
@@ -208,10 +255,7 @@ final class AppState: ObservableObject {
             isPreparing = false
             prepareStatus = ""
             status = "Listening"
-            if overlay == nil {
-                overlay = OverlayController(state: self)
-            }
-            overlay?.show()
+            showOverlay()
             refreshModelStates()
             BenshiLog.info("Benshi started with \(selectedModel.displayName)")
         } catch {
@@ -235,7 +279,6 @@ final class AppState: ObservableObject {
         feedTask = nil
         await engine?.finish()
 
-        overlay?.hide()
         rawTranscript = ""
         rawIsFinal = false
         captionLines = []
@@ -247,9 +290,10 @@ final class AppState: ObservableObject {
     }
 
     private func handlePartial(_ text: String) {
-        rawTranscript = text
+        rawTranscript = Self.boundedTranscript(text)
         rawIsFinal = false
         reflow()
+        guard BenshiLog.transcriptDebugEnabled else { return }
         let tail = captionLines.last ?? ""
         if tail != lastPartialLine, Date().timeIntervalSince(lastPartialLog) > 0.3 {
             lastPartialLine = tail
@@ -260,11 +304,21 @@ final class AppState: ObservableObject {
 
     private func handleFinal(_ text: String) {
         guard !text.isEmpty else { return }
-        rawTranscript = text
+        rawTranscript = Self.boundedTranscript(text)
         rawIsFinal = true
         reflow()
         lastPartialLine = captionLines.last ?? ""
-        BenshiLog.info("FINAL: \(captionLines.joined(separator: " / "))")
+        if BenshiLog.transcriptDebugEnabled {
+            BenshiLog.info("FINAL: \(captionLines.joined(separator: " / "))")
+        }
+    }
+
+    /// Keep only the tail that can still be visible in the caption bar.
+    private static func boundedTranscript(_ text: String) -> String {
+        let maxCharacters = 2_400
+        guard text.count > maxCharacters else { return text }
+        let start = text.index(text.endIndex, offsetBy: -maxCharacters)
+        return String(text[start...])
     }
 
     func reflow() {
@@ -279,7 +333,35 @@ final class AppState: ObservableObject {
     }
 
     private static func signature(model: ASRModel, options: EngineOptions) -> String {
-        "\(model.rawValue)|\(options.languageCode)|\(options.nemotronChunkMs)|\(options.cohereTranscriptMode.rawValue)"
+        "\(model.rawValue)|\(options.languageCode)|\(options.nemotronChunkMs)|\(options.cohereTranscriptMode.rawValue)|\(options.allowsDownloads)"
+    }
+
+    /// When downloads are off, refuse to start a model whose weights are not
+    /// already on disk. Apple Speech validates its own system assets inside
+    /// the engine (it can throw `downloadsDisabled`).
+    private func offlineBlockReason() -> String? {
+        guard !settings.modelOptions.allowsDownloads else { return nil }
+
+        switch selectedModel {
+        case .parakeetEou, .nemotronEnglish, .cohereNano:
+            guard !(installedInfo[selectedModel]?.installed ?? false) else { return nil }
+            return
+                "\(selectedModel.displayName) isn’t downloaded. Turn on Allow model downloads in Settings → Models, or choose an installed model."
+
+        case .nemotronMultilingual:
+            let variant = ModelStorage.nemotronMultilingualVariantDirectory(
+                language: settings.modelOptions.languageCode,
+                chunkMs: settings.modelOptions.nemotronChunkMs
+            )
+            let installed = FileManager.default.fileExists(
+                atPath: variant.appendingPathComponent("metadata.json").path)
+            guard !installed else { return nil }
+            return
+                "That Nemotron Multilingual language/tier isn’t downloaded. Turn on Allow model downloads in Settings → Models, or choose an installed variant."
+
+        case .appleSpeech:
+            return nil
+        }
     }
 
     private func engineOptionsChanged() {
@@ -313,6 +395,11 @@ final class AppState: ObservableObject {
     }
 
     func downloadModel(_ model: ASRModel) {
+        guard !model.isBuiltIn else { return }
+        guard settings.modelOptions.allowsDownloads else {
+            modelErrors[model] = "Model downloads are turned off."
+            return
+        }
         guard !isBusy, !downloadingModels.contains(model) else { return }
         if installedInfo[model]?.installed ?? false {
             // Nemotron Multilingual can have the repo installed while the
@@ -373,6 +460,7 @@ final class AppState: ObservableObject {
     }
 
     func deleteModel(_ model: ASRModel) {
+        guard !model.isBuiltIn else { return }
         guard !isBusy, !downloadingModels.contains(model) else { return }
         do {
             try ModelStorage.remove(model)
@@ -416,7 +504,24 @@ final class AppState: ObservableObject {
         status = "Error"
         lastError = error.localizedDescription
         BenshiLog.error("\(error)")
-        overlay?.hide()
+
+        if let offlineError = error as? ModelUnavailableOfflineError {
+            showInfoAlert(
+                title: "That model isn’t downloaded",
+                message: offlineError.message
+            )
+            return
+        }
+
+        if let speechError = error as? AppleSpeechError,
+            case .downloadsDisabled = speechError
+        {
+            showInfoAlert(
+                title: "Apple Speech locale isn’t installed",
+                message: speechError.localizedDescription
+            )
+            return
+        }
 
         let nsError = error as NSError
         if nsError.code == -3801, !didShowPermissionAlert {
@@ -432,5 +537,13 @@ final class AppState: ObservableObject {
                 openScreenRecordingSettings()
             }
         }
+    }
+
+    private func showInfoAlert(title: String, message: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
     }
 }

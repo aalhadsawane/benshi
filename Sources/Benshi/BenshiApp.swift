@@ -11,7 +11,7 @@ struct BenshiApp: App {
                 .environmentObject(state)
                 .environmentObject(state.settings)
         } label: {
-            MenuBarLabel(isRunning: state.isRunning)
+            MenuBarLabel(state: state)
         }
         .menuBarExtraStyle(.window)
 
@@ -26,16 +26,20 @@ struct BenshiApp: App {
 }
 
 struct MenuBarLabel: View {
-    let isRunning: Bool
+    @ObservedObject var state: AppState
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Image(systemName: isRunning ? "captions.bubble.fill" : "captions.bubble")
+        Image(systemName: state.isRunning ? "captions.bubble.fill" : "captions.bubble")
             .task {
+                state.registerSettingsOpener { section in
+                    state.settings.settingsSection = section
+                    openWindow(id: "settings")
+                    NSApp.activate(ignoringOtherApps: true)
+                }
                 guard CommandLine.arguments.contains("--settings") else { return }
                 try? await Task.sleep(for: .seconds(0.8))
-                openWindow(id: "settings")
-                NSApp.activate(ignoringOtherApps: true)
+                state.openSettings(state.settings.settingsSection)
             }
     }
 }

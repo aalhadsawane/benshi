@@ -5,7 +5,6 @@ import SwiftUI
 struct MenuView: View {
     @EnvironmentObject private var state: AppState
     @EnvironmentObject private var settings: CaptionSettingsStore
-    @Environment(\.openWindow) private var openWindow
 
     private var modelBinding: Binding<ASRModel> {
         Binding(
@@ -142,7 +141,7 @@ struct MenuView: View {
                     .lineLimit(1)
                 Spacer()
                 Button("Manage Models…") {
-                    openSettings(.models)
+                    state.openSettings(.models)
                 }
                 .buttonStyle(.link)
                 .font(.caption2)
@@ -154,12 +153,18 @@ struct MenuView: View {
         if let error = state.modelErrors[state.selectedModel] {
             return error
         }
+        if state.selectedModel.isBuiltIn {
+            return "Built-in · system-managed"
+        }
         if state.downloadingModels.contains(state.selectedModel) {
             let percent = Int(((state.downloadProgress[state.selectedModel] ?? 0) * 100).rounded())
             return "Downloading · \(percent)%"
         }
         if state.selectedModelInfo.installed {
             return "Installed · \(state.selectedModelInfo.formattedSize)"
+        }
+        if !settings.modelOptions.allowsDownloads {
+            return "Not downloaded — downloads are off"
         }
         return "Not downloaded — downloads on Start"
     }
@@ -211,7 +216,7 @@ struct MenuView: View {
             }
 
             Button {
-                openSettings(.appearance)
+                state.openSettings(.appearance)
             } label: {
                 Label("Customize Benshi…", systemImage: "slider.horizontal.3")
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -235,6 +240,12 @@ struct MenuView: View {
             .keyboardShortcut(.space, modifiers: [.command])
             .disabled(state.isPreparing)
 
+            if !state.isOverlayVisible {
+                Button("Show Captions Bar") {
+                    state.showOverlay()
+                }
+            }
+
             Button("Copy Last Line") {
                 state.copyLastLine()
             }
@@ -250,12 +261,6 @@ struct MenuView: View {
         Button("Quit Benshi") {
             NSApplication.shared.terminate(nil)
         }
-    }
-
-    private func openSettings(_ section: SettingsSection) {
-        settings.settingsSection = section
-        openWindow(id: "settings")
-        NSApp.activate(ignoringOtherApps: true)
     }
 }
 

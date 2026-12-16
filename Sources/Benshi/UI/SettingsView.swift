@@ -43,7 +43,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Benshi")
                         .font(.system(size: 15, weight: .semibold))
-                    Text("On-device captions")
+                    Text("Live captions · pick model")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -75,6 +75,7 @@ struct SettingsView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .focusEffectDisabled()
                 .padding(.horizontal, 8)
             }
 
@@ -84,15 +85,55 @@ struct SettingsView: View {
                 Divider()
                 HStack(spacing: 7) {
                     Circle()
-                        .fill(state.isRunning ? Color.green : Color.secondary.opacity(0.45))
+                        .fill(
+                            state.isRunning
+                                ? Color.green
+                                : (state.isPreparing ? Color.orange : Color.secondary.opacity(0.45))
+                        )
                         .frame(width: 7, height: 7)
-                    Text(state.isRunning ? "Captions live" : "Captions off")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Text(
+                        state.isRunning
+                            ? "Captions live"
+                            : (state.isPreparing ? "Preparing…" : "Captions off")
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    Spacer()
                 }
-                .padding(.horizontal, 14)
-                .padding(.bottom, 14)
+
+                Button {
+                    state.toggle()
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: state.isRunning ? "stop.fill" : "play.fill")
+                            .font(.system(size: 9.5, weight: .bold))
+                        Text(
+                            state.isPreparing
+                                ? "Preparing…"
+                                : (state.isRunning ? "Stop Captions" : "Start Captions")
+                        )
+                        .font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(
+                                state.isRunning
+                                    ? Color.red.opacity(0.72)
+                                    : Color.accentColor.opacity(0.90)
+                            )
+                    )
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(state.isPreparing)
+                .opacity(state.isPreparing ? 0.6 : 1)
             }
+            .padding(.horizontal, 12)
+            .padding(.bottom, 14)
         }
         .frame(width: 192)
         .background(Color(nsColor: .underPageBackgroundColor).opacity(0.55))
@@ -186,7 +227,7 @@ struct AppearanceSettingsView: View {
                         }
                     }
 
-                    SettingRow("Header", subtitle: "Waveform, model name and wordmark") {
+                    SettingRow("Header", subtitle: "Show status, waveform and model name in the control bar") {
                         Toggle("Show caption header", isOn: $settings.style.showHeader)
                             .labelsHidden()
                     }
@@ -281,7 +322,13 @@ struct LayoutSettingsView: View {
 
                 SettingsGroup(title: "Position") {
                     SettingRow("Screen position") {
-                        Picker("", selection: $settings.style.position) {
+                        Picker(
+                            "",
+                            selection: Binding(
+                                get: { settings.style.position },
+                                set: { settings.setPosition($0) }
+                            )
+                        ) {
                             ForEach(CaptionPosition.allCases) { position in
                                 Text(position.label).tag(position)
                             }
@@ -291,12 +338,26 @@ struct LayoutSettingsView: View {
                         .frame(width: 240)
                     }
 
+                    if settings.style.hasCustomCenter {
+                        SettingRow(
+                            "Moved by hand",
+                            subtitle: "The bar remembers where you dragged it."
+                        ) {
+                            Button("Snap to \(settings.style.position.label)") {
+                                settings.clearCustomCenter()
+                            }
+                            .controlSize(.small)
+                        }
+                    }
+
                     SettingRow("Edge margin", subtitle: "Visible gap from the bottom or top edge") {
+                        let isFixed = settings.style.position == .center
+                            || settings.style.hasCustomCenter
                         HStack(spacing: 12) {
                             Slider(value: $settings.style.screenMargin, in: 0...200, step: 1)
-                                .disabled(settings.style.position == .center)
+                                .disabled(isFixed)
                             Text(
-                                settings.style.position == .center
+                                isFixed
                                     ? "—"
                                     : "\(Int(settings.style.screenMargin)) px"
                             )
@@ -304,20 +365,14 @@ struct LayoutSettingsView: View {
                             .foregroundStyle(.secondary)
                             .frame(width: 54, alignment: .trailing)
                         }
-                        .opacity(settings.style.position == .center ? 0.45 : 1)
+                        .opacity(isFixed ? 0.45 : 1)
                     }
                 }
 
                 HStack {
                     Spacer()
                     Button("Reset layout to defaults") {
-                        var style = settings.style
-                        let defaults = CaptionStyle()
-                        style.maxLines = defaults.maxLines
-                        style.panelWidth = defaults.panelWidth
-                        style.position = defaults.position
-                        style.screenMargin = defaults.screenMargin
-                        settings.style = style
+                        settings.resetLayout()
                     }
                 }
             }
@@ -331,6 +386,8 @@ struct LayoutSettingsView: View {
 struct ModelsSettingsView: View {
     @EnvironmentObject private var state: AppState
     @EnvironmentObject private var settings: CaptionSettingsStore
+
+    private var isBusy: Bool { state.isBusy }
 
     var body: some View {
         ScrollView {
@@ -356,13 +413,31 @@ struct ModelsSettingsView: View {
                     )
                 }
 
+                SettingsGroup(title: "Privacy") {
+                    SettingRow(
+                        "Allow model downloads",
+                        subtitle: "Off means no network at all. Installed models still work."
+                    ) {
+                        Toggle("Allow model downloads", isOn: $settings.modelOptions.allowsDownloads)
+                            .labelsHidden()
+                            .disabled(isBusy)
+                    }
+                    Text(
+                        "Benshi never uploads audio or transcripts. Network access is only used to download missing models from Hugging Face and Apple's system speech assets."
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.bottom, 6)
+                }
+
                 ForEach(ASRModel.allCases) { model in
                     ModelCard(model: model)
                 }
 
                 Text(
-                    "Models are downloaded from Hugging Face the first time and stored in "
-                        + "~/Library/Application Support/FluidAudio/Models."
+                    "Downloadable models are fetched from Hugging Face the first time and stored in "
+                        + "~/Library/Application Support/FluidAudio/Models. Apple SpeechAnalyzer is built into macOS and managed by the system."
                 )
                 .font(.caption)
                 .foregroundStyle(.tertiary)
@@ -382,6 +457,7 @@ struct ModelCard: View {
     private var isInstalled: Bool { state.installedInfo[model]?.installed ?? false }
     private var isDownloading: Bool { state.downloadingModels.contains(model) }
     private var isBusy: Bool { state.isBusy }
+    private var downloadsAllowed: Bool { settings.modelOptions.allowsDownloads }
 
     private var multilingualVariantInstalled: Bool {
         let directory = ModelStorage.nemotronMultilingualVariantDirectory(
@@ -445,8 +521,12 @@ struct ModelCard: View {
                 }
             }
 
-            if model == .nemotronMultilingual {
-                multilingualOptions
+            if model.supportsLanguageSelection {
+                if model == .appleSpeech {
+                    appleSpeechOptions
+                } else {
+                    multilingualOptions
+                }
             }
             if model == .cohereNano {
                 cohereOptions
@@ -483,7 +563,16 @@ struct ModelCard: View {
 
     @ViewBuilder
     private var modelStatus: some View {
-        if isDownloading {
+        if model.isBuiltIn {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(Color.accentColor)
+                    .frame(width: 7, height: 7)
+                Text("Built-in · zero download · system-managed")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+        } else if isDownloading {
             VStack(alignment: .leading, spacing: 4) {
                 ProgressView(value: state.downloadProgress[model] ?? 0)
                     .frame(width: 190)
@@ -499,18 +588,24 @@ struct ModelCard: View {
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
                 if model == .nemotronMultilingual, !multilingualVariantInstalled {
-                    Text("· selected variant not downloaded")
-                        .font(.caption)
-                        .foregroundStyle(.orange)
+                    Text(
+                        downloadsAllowed
+                            ? "· selected variant not downloaded"
+                            : "· selected variant missing · downloads off"
+                    )
+                    .font(.caption)
+                    .foregroundStyle(.orange)
                 }
             }
         } else {
             HStack(spacing: 7) {
                 Circle().fill(Color.orange).frame(width: 7, height: 7)
                 Text(
-                    isSelected
-                        ? "Not downloaded — downloads when you press Start"
-                        : "Not downloaded"
+                    !downloadsAllowed
+                        ? "Not downloaded — downloads are off"
+                        : (isSelected
+                            ? "Not downloaded — downloads when you press Start"
+                            : "Not downloaded")
                 )
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
@@ -520,14 +615,21 @@ struct ModelCard: View {
 
     @ViewBuilder
     private var modelActions: some View {
-        if isDownloading {
+        if model.isBuiltIn {
+            EmptyView()
+        } else if isDownloading {
             EmptyView()
         } else if isInstalled {
             if model == .nemotronMultilingual, !multilingualVariantInstalled {
                 Button("Download Variant") {
                     state.downloadModel(model)
                 }
-                .disabled(isBusy)
+                .disabled(isBusy || !downloadsAllowed)
+                .help(
+                    downloadsAllowed
+                        ? "Download the selected language and chunk tier"
+                        : "Turn on Allow model downloads in Privacy"
+                )
                 .controlSize(.small)
             }
             Button("Delete", role: .destructive) {
@@ -539,9 +641,47 @@ struct ModelCard: View {
             Button("Download") {
                 state.downloadModel(model)
             }
-            .disabled(isBusy)
+            .disabled(isBusy || !downloadsAllowed)
+            .help(
+                downloadsAllowed
+                    ? "Download this model"
+                    : "Turn on Allow model downloads in Privacy"
+            )
             .controlSize(.small)
         }
+    }
+
+    private var appleSpeechOptions: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            HStack(spacing: 10) {
+                Text("Locale")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .frame(width: 74, alignment: .leading)
+                Picker("", selection: $settings.modelOptions.languageCode) {
+                    ForEach(model.languageOptions) { language in
+                        Text(language.name).tag(language.code)
+                    }
+                }
+                .labelsHidden()
+                .frame(width: 220)
+                Spacer()
+            }
+            Text(
+                downloadsAllowed
+                    ? "English is ready out of the box. Other locales use Apple's system-managed assets and may download on first Start. No model download is managed by Benshi."
+                    : "Downloads are off. Only locales whose Apple Speech assets are already installed on this Mac will start."
+            )
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
+        }
+        .padding(11)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color.primary.opacity(0.035))
+        )
+        .disabled(isBusy)
+        .opacity(isBusy ? 0.55 : 1)
     }
 
     private var multilingualOptions: some View {
@@ -660,9 +800,9 @@ struct AboutSettingsView: View {
                                     )
                             )
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Benshi")
+                            Text("Benshi · Live Captions")
                                 .font(.system(size: 24, weight: .bold))
-                            Text("Live subtitles for anything your Mac plays.")
+                            Text("Live captions for anything your Mac plays. Pick your model.")
                                 .font(.system(size: 13))
                                 .foregroundStyle(.secondary)
                         }
@@ -672,24 +812,24 @@ struct AboutSettingsView: View {
                 SettingsGroup(title: "How it works") {
                     VStack(alignment: .leading, spacing: 10) {
                         AboutLine(
+                            icon: "cpu",
+                            title: "Model choice, unlike Apple Live Captions",
+                            detail: "Five engines: Parakeet EOU, Nemotron Streaming, Nemotron Multilingual, Cohere Transcribe 2.0 Nano and built-in Apple SpeechAnalyzer."
+                        )
+                        AboutLine(
                             icon: "speaker.wave.2.fill",
                             title: "System audio capture",
                             detail: "ScreenCaptureKit taps what your Mac is playing, app by app, without notifications."
                         )
                         AboutLine(
-                            icon: "cpu",
-                            title: "Local models on the Neural Engine",
-                            detail: "Parakeet EOU, Nemotron Streaming and Cohere Transcribe run through Core ML on this Mac."
-                        )
-                        AboutLine(
                             icon: "eye.slash.fill",
                             title: "Nothing leaves the machine",
-                            detail: "Audio, transcripts and captions stay on-device."
+                            detail: "No telemetry. Audio and transcripts stay on-device and are never logged. Model downloads are the only network access, and can be turned off."
                         )
                         AboutLine(
                             icon: "captions.bubble.fill",
-                            title: "Apple-style caption bar",
-                            detail: "Two or three width-measured lines, left aligned, newest line pinned to the bottom."
+                            title: "A control bar you can move",
+                            detail: "Start, stop, drag and close from the floating bar itself. Two or three width-measured lines stay left aligned with the newest line pinned to the bottom."
                         )
                     }
                     .padding(.vertical, 8)
@@ -735,7 +875,7 @@ struct AboutSettingsView: View {
                     .padding(.vertical, 8)
                 }
 
-                Text("Version 0.2.0")
+                Text("Version 0.3.1")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
@@ -859,24 +999,26 @@ struct CaptionPreviewPanel: View {
     var body: some View {
         let style = settings.style
         let metrics = CaptionMetrics(style: style, screenWidth: 4_000)
-        let scale = min(1, 650 / (metrics.panelWidth + 80))
+        let scale = min(1, 650 / metrics.panelWidth)
         let formatted = CaptionFormatter(maxWidth: metrics.lineTextWidth, style: style)
             .lines(for: sample, includeTrailingPartial: true)
         let lines = state.captionLines.isEmpty ? formatted : state.captionLines
         let bar = CaptionBarView(
+            phase: .live,
             lines: lines,
             level: 0.16,
             modelName: state.selectedModel.shortName,
             style: style,
             metrics: metrics,
-            inWindowBlur: true
+            inWindowBlur: true,
+            isInteractive: false
         )
-        .padding(40)
         .scaleEffect(scale)
         .frame(
-            width: (metrics.panelWidth + 80) * scale,
-            height: (metrics.panelHeight + 80) * scale
+            width: metrics.panelWidth * scale,
+            height: metrics.panelHeight * scale
         )
+        .shadow(color: .black.opacity(0.35), radius: 14, x: 0, y: 6)
 
         ZStack {
             LinearGradient(
@@ -905,7 +1047,7 @@ struct CaptionPreviewPanel: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: max(150, (metrics.panelHeight + 80) * scale + 28))
+        .frame(height: max(132, metrics.panelHeight * scale + 28))
         .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)

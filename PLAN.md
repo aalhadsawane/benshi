@@ -2,6 +2,13 @@
 
 Live subtitles for anything your Mac plays, fully local.
 
+## Done (v0.3)
+
+- Interactive floating caption bar: idle control strip with Start/Stop, Settings, Close and drag handle; remembers dragged position; settings toggle to snap back.
+- In-app Start/Stop also in the Settings sidebar (not only the menu bar).
+- Apple SpeechAnalyzer as a built-in zero-download engine (10 languages / 30 locales, system-managed assets, volatile + final streaming).
+- Privacy hardening: metadata-only logs (0600, 512 KB cap, transcript opt-in only via `BENSHI_DEBUG_TRANSCRIPTS=1`), FluidAudio log level pinned to warning, microphone capture disabled, hardened runtime, `Allow model downloads` offline switch, documentation in README/SECURITY.md.
+
 ## Done (v0.2)
 
 - Menu-bar app, one toggle.

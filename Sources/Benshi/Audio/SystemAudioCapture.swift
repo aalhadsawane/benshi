@@ -43,6 +43,7 @@ final class SystemAudioCapture: NSObject {
 
         let configuration = SCStreamConfiguration()
         configuration.capturesAudio = true
+        configuration.captureMicrophone = false
         configuration.excludesCurrentProcessAudio = true
         configuration.sampleRate = 16_000
         configuration.channelCount = 1
