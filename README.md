@@ -6,6 +6,8 @@ Most live-caption apps lock you into a single speech model. Benshi treats ASR as
 
 Named after the *benshi* — the live narrators of Japanese silent cinema.
 
+![Benshi live captions control bar showing on-device captions over video](docs/screenshots/caption-bar.png)
+
 ## Why Benshi over Apple Live Captions
 
 Apple's Live Captions is great if you want the system default. Benshi keeps everything local and adds the parts power users ask for:
@@ -41,6 +43,8 @@ Apple's Live Captions is great if you want the system default. Benshi keeps ever
 
 The first four download from Hugging Face on first use (or when you press Download in Settings → Models). Apple SpeechAnalyzer is built into macOS and managed by the system. You can switch engines whenever captions are stopped, and delete any downloaded model from the model manager.
 
+![Benshi Settings showing the Privacy switch and model manager](docs/screenshots/settings-models.png)
+
 ## Build
 
 ```bash
@@ -55,6 +59,38 @@ Use the **release** build for real use — the debug build is dramatically slowe
 First run asks for **Screen & System Audio Recording** permission.
 
 > The first load of Cohere Nano or Nemotron Multilingual may spend up to a minute compiling Core ML models. Subsequent launches load from the cache.
+
+## Notarize & distribute
+
+Right now Benshi is ad-hoc signed for local use, so other Macs will reject it with a Gatekeeper warning (`spctl` reports `rejected`). Fixing that means joining the Apple Developer Program, signing with a **Developer ID Application** certificate, and notarizing.
+
+**What it costs**
+
+- **Apple Developer Program: 99 USD per membership year** (billed in local currency where available; taxes may apply). This is the only mandatory cost. Fee waivers exist for eligible nonprofits, accredited educational institutions, and government entities.
+- **Notarization itself has no per-submission fee** — it is included with the membership. Signing certificates and Apple's `notarytool`/`stapler` tools are free. You do **not** need to buy hardware or extra software; `notarytool`, `stapler`, and `spctl` are already installed on this Mac via the Command Line Tools.
+- Optional: a domain name if you want a download page — GitHub Releases is free.
+- Individual and organization enrollments are the same price; organizations also need a free D-U-N-S number and a legal entity. Individual enrollment is faster for a personal project.
+
+**Steps**
+
+1. **Enroll** at [developer.apple.com/programs](https://developer.apple.com/programs) ($99/year). Use an Apple ID with two-factor authentication. For direct download (not the Mac App Store), you get a **Developer ID Application** certificate.
+2. **Create and install the certificate.** In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/certificates/list) choose **Developer ID Application**, upload a CSR (Keychain Access → Certificate Assistant → Request a Certificate From a Certificate Authority), download the `.cer`, and double-click to install it in your login keychain. Confirm it is visible:
+   ```bash
+   security find-identity -v -p codesigning
+   ```
+3. **Store notary credentials once.** Create an app-specific password at [appleid.apple.com](https://appleid.apple.com) (Sign-In and Security → App-Specific Passwords), find your Team ID in the developer account membership page, then:
+   ```bash
+   xcrun notarytool store-credentials "benshi-notary" \
+     --apple-id "you@example.com" \
+     --team-id "YOUR_TEAM_ID" \
+     --password "your-app-specific-password"
+   ```
+4. **Build, sign, notarize, staple, and verify** with the release script:
+   ```bash
+   DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" ./scripts/release.sh
+   ```
+   `scripts/bundle.sh` signs with `--timestamp --options runtime`, `release.sh` zips the app, submits it to `notarytool --wait`, staples the ticket with `xcrun stapler`, and runs `spctl -a -vvv -t install` plus `codesign --verify --deep --strict`. The script also creates the final `dist/Benshi.zip` after stapling so the distributed zip carries the ticket.
+5. **Share `dist/Benshi.zip`.** On another Mac, Gatekeeper should accept it without an override. Notarization is a malware scan, not a replacement for the App Sandbox; for a hardened public release, see the sandbox migration checklist in [SECURITY.md](SECURITY.md).
 
 ## Using Benshi
 
@@ -93,11 +129,12 @@ swift run -c release benshi-cli apple /path/to/audio.wav en-US   # built-in Appl
 - **No telemetry or analytics SDKs.** Audio and transcripts never leave this Mac.
 - **Transcripts are not logged.** `~/Library/Logs/Benshi.log` contains metadata only, is owner-only (`0600`), and is capped at 512 KB. Set `BENSHI_DEBUG_TRANSCRIPTS=1` when launching from a terminal only if you explicitly want transcript lines in the local log.
 - **Audio never hits disk.** Captured PCM stays in memory and is discarded when you stop.
-- **Download-only network.** Network access is used only for model downloads from Hugging Face and Apple's system speech assets. Turn off **Allow model downloads** in Settings → Models to refuse all downloads; installed models keep working. Missing models then show a clear message instead of fetching.
-- **Hardened runtime** on the signed app; one pinned third-party dependency (`FluidAudio 0.18.6`).
+- **Download-only network.** Network access is used only for model downloads from `https://huggingface.co` and Apple's system speech assets. The app locks the downloader to public Hugging Face and clears shell `HF_TOKEN`/registry overrides at launch, so tokens and alternate registries from your shell are never used. Turn off **Allow model downloads** in Settings → Models to refuse all downloads; installed models keep working. Missing models then show a clear message instead of fetching.
+- **Verified offline live session:** with downloads turned off, an installed model ran live captions with zero open network sockets, wrote no audio or caption text to disk, and kept `Benshi.log` metadata-only at `0600`.
+- **Hardened runtime** on the signed app; one pinned third-party dependency (`FluidAudio 0.18.6`), with no transitive package dependencies.
 - **Least-privilege capture**: microphone capture is explicitly disabled and Benshi's own audio is excluded.
 
-Full threat model, guarantees and pre-distribution checklist: [SECURITY.md](SECURITY.md).
+Full threat model, guarantees, audit notes and pre-distribution checklist: [SECURITY.md](SECURITY.md).
 
 ## Notes
 

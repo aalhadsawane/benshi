@@ -37,7 +37,14 @@ struct MenuBarLabel: View {
                     openWindow(id: "settings")
                     NSApp.activate(ignoringOtherApps: true)
                 }
-                guard CommandLine.arguments.contains("--settings") else { return }
+                let arguments = CommandLine.arguments
+                if let index = arguments.firstIndex(of: "--section"),
+                    index + 1 < arguments.count,
+                    let section = SettingsSection(rawValue: arguments[index + 1])
+                {
+                    state.settings.settingsSection = section
+                }
+                guard arguments.contains("--settings") else { return }
                 try? await Task.sleep(for: .seconds(0.8))
                 state.openSettings(state.settings.settingsSection)
             }
