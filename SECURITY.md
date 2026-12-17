@@ -33,20 +33,22 @@ Benshi is a local, on-device live captions app for macOS. This document describe
 - Ran a live session with model downloads turned off: `lsof -i` on the Benshi PID showed **no network sockets**, no audio or caption-text files were opened for writing, the window stayed in live-caption state, and `Benshi.log` remained metadata-only at `0600`.
 - Verified `codesign` reports `adhoc,runtime`, `codesign --verify --deep --strict` passes, the app has empty entitlements, no world-writable or setuid files, and `spctl` rejects the ad-hoc build as expected until it is Developer ID signed and notarized.
 - Checked repository contents and history for committed secrets/tokens: none found. `.gitignore` excludes build output (`dist/`, `.build/`).
-- Known residuals to revisit for a public release: the local build is not App Sandboxed; FluidAudio's Hugging Face tree handling trusts file paths/metadata returned by Hugging Face over TLS; upstream model repo revisions are controlled by FluidAudio; App Sandbox + notarization migration is still required before sharing binaries broadly.
+- Known residuals: the public build is not notarized by maintainer choice (first-launch approval documented in README/cask) and is not App Sandboxed; FluidAudio's Hugging Face tree handling trusts file paths/metadata returned by Hugging Face over TLS; upstream model repo revisions are controlled by FluidAudio.
+- v0.4.0 release: ad-hoc hardened-runtime `Benshi.zip` published on GitHub Releases, SHA-256 pinned in the audited `aalhadsawane/homebrew-benshi` tap; README documents Homebrew install including the one-time `brew trust` step on Homebrew 7+ and the one-time macOS first-launch approval.
 
-## Local-development build caveats
+## Current distribution (GitHub Releases + Homebrew tap)
 
-The build produced by `scripts/bundle.sh` is intended for local development on this Mac:
+Benshi is distributed free as an un-notarized open-source app. Releases are published on GitHub Releases and installed through the `aalhadsawane/homebrew-benshi` tap.
 
-- It is **ad-hoc signed**, not Developer ID signed or notarized.
-- It is **not App Sandboxed**. A sandboxed build cannot read the existing model cache at `~/Library/Application Support/FluidAudio/Models` or preserve the current Screen Recording grant location without migrating data into a container.
-- It has no auto-update mechanism.
+- **Signing:** ad-hoc signed with the hardened runtime. It is **not Developer ID signed and not notarized** — the project intentionally skips the paid Apple Developer Program fee. macOS therefore asks users to approve the first launch once in **System Settings → Privacy & Security → Open Anyway**; the README, Homebrew cask caveats and release notes explain this. Users who prefer can verify the source or build locally.
+- **Integrity:** `scripts/package.sh` builds `dist/Benshi.zip` and prints its SHA-256; the release zip checksum is pinned in `Casks/benshi.rb` and verified by Homebrew (`brew fetch --cask benshi`). The tap is audited and style-checked (`brew audit --cask --online`, `brew style`) and its cask prints a one-time first-launch caveat.
+- **Sandbox:** the distributed build is **not App Sandboxed**. A sandboxed build cannot read the existing model cache at `~/Library/Application Support/FluidAudio/Models` without migrating it into a container.
+- **Updates:** there is no auto-update mechanism; users update through Homebrew or by downloading a newer release.
 
-Before a public binary distribution:
+If the project later gains funding or joins the Apple Developer Program, the hardening path is:
 
-1. Enroll in the Apple Developer Program (99 USD/year; notarization has no per-submission fee) and create a **Developer ID Application** certificate. Then sign with `--timestamp --options runtime`, **notarize + staple** the app with `./scripts/release.sh` and confirm `spctl -a -vvv -t install dist/Benshi.app` says accepted.
-2. Enable **App Sandbox**. Move logs and logs/model cache into the container (or mirror/import the existing cache on first run). Add only the entitlements needed for capture and, if downloads remain reachable from the sandboxed app, outgoing network client access.
+1. Sign with a **Developer ID Application** certificate, **notarize + staple** with `./scripts/release.sh`, and confirm `spctl -a -vvv -t install dist/Benshi.app` accepts.
+2. Enable **App Sandbox** and move logs/model cache into the container (or import the existing cache on first run), keeping only the entitlements needed for capture and model downloads.
 3. Consider a model mirror/signing story for the download manifest, and validate that tree paths returned by the model registry stay inside the cache directory.
 4. Keep `FluidAudio` pinned and updated deliberately; review upstream repo revisions before rebuilding model caches.
 

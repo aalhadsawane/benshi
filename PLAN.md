@@ -2,6 +2,12 @@
 
 Live subtitles for anything your Mac plays, fully local.
 
+## Done (v0.4)
+
+- Move control: labeled **Move** pill with a four-way move icon on the right side of the caption bar (replaces the faint left drag icon); still drags and remembers its position.
+- README rewritten as a non-technical product page (why Benshi, models, privacy, install, FAQ, screenshots); added `CONTRIBUTING.md` covering dev setup, testing, adding models, privacy rules, PRs and releases.
+- Free distribution: GitHub Release `v0.4.0` with `dist/Benshi.zip` + Homebrew tap `aalhadsawane/homebrew-benshi` (`brew tap aalhadsawane/benshi`, `brew trust aalhadsawane/benshi`, `brew install --cask benshi`), no notarization; first-launch approval documented. `scripts/package.sh` builds zip + prints SHA-256.
+
 ## Done (v0.3)
 
 - Interactive floating caption bar: idle control strip with Start/Stop, Settings, Close and drag handle; remembers dragged position; settings toggle to snap back.
