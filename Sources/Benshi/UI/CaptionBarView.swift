@@ -78,8 +78,6 @@ struct CaptionBarView: View {
 
     private var chromeRow: some View {
         HStack(spacing: 7) {
-            dragHandle
-
             if style.showHeader {
                 brandStatus
             }
@@ -91,16 +89,32 @@ struct CaptionBarView: View {
         .frame(height: metrics.chromeHeight)
     }
 
+    /// A labeled, always-visible move control on the right side of the bar.
+    /// The transparent NSView overlay underneath handles the actual window
+    /// drag, so this works on the first click even when Benshi isn't active.
     private var dragHandle: some View {
-        DragHandleView(isEnabled: isInteractive, onMoved: onMoved)
-            .frame(width: 22, height: metrics.chromeHeight)
-            .overlay(
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.white.opacity(isInteractive ? 0.42 : 0.28))
-                    .allowsHitTesting(false)
-            )
-            .help("Drag to move the captions")
+        HStack(spacing: 4) {
+            Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                .font(.system(size: 9.5, weight: .bold))
+            Text("Move")
+                .font(.system(size: 10.5, weight: .semibold))
+        }
+        .foregroundStyle(.white.opacity(isInteractive ? 0.84 : 0.32))
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(.white.opacity(isInteractive ? 0.13 : 0.05))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .stroke(.white.opacity(isInteractive ? 0.16 : 0.05), lineWidth: 0.5)
+        )
+        .overlay(
+            DragHandleView(isEnabled: isInteractive, onMoved: onMoved)
+        )
+        .help("Drag to move the captions bar")
+        .accessibilityLabel("Move captions bar")
     }
 
     @ViewBuilder
@@ -145,6 +159,8 @@ struct CaptionBarView: View {
     private var controls: some View {
         HStack(spacing: 6) {
             primaryButton
+
+            dragHandle
 
             iconButton("slider.horizontal.3", help: "Customize appearance and models") {
                 onSettings?()

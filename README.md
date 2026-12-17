@@ -1,146 +1,124 @@
-# Benshi — Live Captions for macOS
+<div align="center">
 
-Live captions for anything your Mac plays — YouTube, movies, calls, anything with audio. Fully on-device.
+# Benshi
 
-Most live-caption apps lock you into a single speech model. Benshi treats ASR as a choice: use Apple's built-in SpeechAnalyzer with zero download, or download the model that fits your language, Mac, and accuracy/latency budget. Same on-device promise, your model.
+### Live captions for anything your Mac plays.
 
-Named after the *benshi* — the live narrators of Japanese silent cinema.
+Fully on-device. Pick your own speech model. No account, no cloud, no tracking.
 
-![Benshi live captions control bar showing on-device captions over video](docs/screenshots/caption-bar.png)
+[Install](#install) · [Models](#pick-the-model-that-fits-the-moment) · [Contributing](CONTRIBUTING.md)
+
+</div>
+
+![Benshi's floating caption bar showing live captions over a video](docs/screenshots/caption-bar.png)
+
+## Subtitles for everything you watch
+
+Turn on a YouTube video, a movie, a lecture, a live stream, a call, or a game — if your Mac can play it, Benshi captions it. Captions float right over your screen in a sleek frosted bar, so you never have to look away.
+
+And unlike Apple's built-in Live Captions, Benshi lets **you choose the speech model**. Want the fastest English captions, support for eight languages, automatic detection across fourteen, or a zero-download model built into macOS? Pick whichever fits the moment.
 
 ## Why Benshi over Apple Live Captions
 
-Apple's Live Captions is great if you want the system default. Benshi keeps everything local and adds the parts power users ask for:
+Apple's Live Captions is great if you want the system default. Benshi keeps everything on-device and gives you the controls Apple doesn't:
 
 | | Apple Live Captions | Benshi |
 |---|---|---|
-| Speech model | Apple's built-in model only | **Five selectable engines**: Parakeet EOU, Nemotron Streaming, Nemotron Multilingual, Cohere Transcribe 2.0 Nano, and built-in Apple SpeechAnalyzer |
-| Language + accuracy tuning | Fixed | Pick the model, language, chunk tier and transcript mode that fit |
-| Offline / network control | System-managed | Download once, then flip **Allow model downloads** off for a hard offline switch |
-| Caption look | System style | Font, size, weight, colors, glass tint, corner radius, 2–3 lines, width and screen position, with a live preview |
-| Controls | System placement | Floating control bar: **Start/Stop, Settings, Close** and drag-to-move directly on the bar. Remembers where you put it |
-| Privacy | On-device | On-device, no telemetry, transcript-free logs, no audio or transcript written to disk |
+| **Speech model** | Apple's built-in model only | **Your choice of five**, including Apple's own SpeechAnalyzer or downloadable models |
+| **Languages & accuracy** | One fixed setup | Fast English, multilingual streaming, or automatic 14-language detection |
+| **Look & feel** | Apple's style | Font, size, weight, colors, glass tint, corner radius, panel width, 2–3 lines and screen position |
+| **Moving & controlling** | Where macOS places it | A floating bar with **Start/Stop, Move, Settings and Close** — drag it anywhere and it remembers |
+| **Network control** | System-managed | Download once, then turn **Allow model downloads** off for a completely offline app |
+| **Privacy** | On-device | On-device, no telemetry, no audio or captions stored |
 
-## What it does
+## Pick the model that fits the moment
 
-- Captures **system audio** with ScreenCaptureKit (no microphone, excludes Benshi's own audio) and shows live captions in a floating overlay that stays above full-screen video.
-- Runs speech models **on this Mac** through Core ML and the Neural Engine, or through Apple's system speech process.
-- Has a **floating control bar**: Start/Stop toggle, drag handle to move it anywhere, Settings button, and a close button. When idle it's a slim control strip; when live it expands to show captions.
-- Apple Live Captions–style line layout: fixed width, 2–3 left-aligned lines, newest line pinned to the bottom, width-measured line breaks, and a stable trailing word while the model is still decoding.
-- A **Settings window** with a live preview: typography, text color and presets, glass tint, corner radius, panel width, line count, position, edge margin, and header toggle.
-- A **model manager**: download progress, installed sizes, per-model deletion, and per-model options (language, chunk tier, transcript mode).
-- **Privacy by default**: no telemetry, metadata-only logs, and an offline switch that stops all downloads. See [SECURITY.md](SECURITY.md).
+| Model | Languages | Best for | Download |
+|---|---|---|---|
+| **Parakeet EOU 120M** | English | Fastest everyday captions | ~210 MB |
+| **Nemotron Streaming 0.6B** | English | A step up in accuracy | ~600 MB |
+| **Nemotron Streaming Multilingual 0.6B** | English · Spanish · French · Italian · Portuguese · German · Chinese · Japanese | Streaming captions in eight languages | ~600 MB per language group |
+| **Cohere Transcribe 2.0 Nano** | 14 languages, auto-detected | Best accuracy and automatic language switching | ~515 MB |
+| **Apple SpeechAnalyzer** | 10 languages · 30 locales | Zero download, built into macOS | **Built in** |
 
-## Models
+Download a model once in **Settings → Models** and switch whenever captions are paused. Apple SpeechAnalyzer is ready out of the box with no download at all.
 
-| Model | Languages | Latency | Download | Notes |
-|---|---|---|---|---|
-| **Parakeet EOU 120M** | English | 160 ms | ~210 MB | Default. Smallest and fastest streaming model, built for live captions. |
-| **Nemotron Streaming 0.6B** | English | 560 ms | ~600 MB | Larger English streaming model, higher accuracy. |
-| **Nemotron Streaming Multilingual 0.6B** | EN · ES · FR · IT · PT · DE · ZH · JA | 0.56–2.24 s | ~600 MB per variant | Streaming. Pick language + chunk tier. Latin-script languages share one pruned model; ZH/JA use the full-vocab variant. |
-| **Cohere Transcribe 2.0 Nano** | 14 languages, auto-detected | ~1 s rolling | ~515 MB | Accuracy mode. Re-transcribes a rolling 28 s window and commits on pauses. Verbatim or clean transcripts. |
-| **Apple SpeechAnalyzer** | 10 languages · 30 locales | Streaming | **Built-in · 0 MB** | Zero-download Apple system model with volatile + final results. English works out of the box; other locales use Apple's system-managed assets on first Start. |
+## Small bar. Big control.
 
-The first four download from Hugging Face on first use (or when you press Download in Settings → Models). Apple SpeechAnalyzer is built into macOS and managed by the system. You can switch engines whenever captions are stopped, and delete any downloaded model from the model manager.
+- **Everything is on the bar:** press **Start** / **Stop**, grab the **Move** pill, open **Settings**, or hit **✕** to close — no hunting through menus.
+- **Put it where you want:** drag the **Move** pill and the bar follows you, then remembers its position next time. Snap back to a preset spot in Settings → Layout.
+- **Apple Live Captions, made yours:** two or three left-aligned lines, newest line pinned to the bottom, and a stable trailing word while speech is still being recognized.
+- **Make it look how you like:** choose the font, weight and size; pick from color presets or any custom color; adjust the frosted glass tint, corner radius, panel width, line count and screen position.
+- **See it before you commit:** the Settings window shows a live preview using your real style — and your live captions while they're running.
+- **Start from anywhere:** the menu bar icon and the Settings sidebar can both start and stop captions too.
+
+## Private by design
+
+- **Nothing leaves your Mac.** No accounts, no cloud, no telemetry, no analytics and no crash-reporting SDKs.
+- **It listens to what your Mac plays — not your microphone.** Benshi never captures microphone audio and excludes its own sound.
+- **Nothing is stored.** Audio stays in memory, is never written to disk and disappears when you stop. Captions aren't saved to a history or logged.
+- **You control the network.** Network access is only for downloading missing models from Hugging Face and Apple's system speech assets. Flip **Allow model downloads** off and Benshi makes no network requests at all — installed models keep working.
+
+Want the full details? [SECURITY.md](SECURITY.md) has the complete privacy guarantees and security notes.
 
 ![Benshi Settings showing the Privacy switch and model manager](docs/screenshots/settings-models.png)
 
-## Build
+## Install
+
+**Requirements:** An Apple silicon Mac (M1 or newer) running macOS 26 (Tahoe) or later.
+
+### Homebrew (recommended)
 
 ```bash
-./scripts/run.sh
-# or:
-./scripts/bundle.sh release
-open dist/Benshi.app
+brew tap aalhadsawane/benshi
+brew install --cask benshi
 ```
 
-Use the **release** build for real use — the debug build is dramatically slower at loading the larger models. The app is signed ad-hoc with the hardened runtime and a stable designated requirement, so the Screen Recording grant survives rebuilds.
+### Download directly
 
-First run asks for **Screen & System Audio Recording** permission.
+[Download the latest Benshi release](https://github.com/aalhadsawane/benshi/releases/latest), unzip `Benshi.zip`, and drag `Benshi.app` into your Applications folder.
 
-> The first load of Cohere Nano or Nemotron Multilingual may spend up to a minute compiling Core ML models. Subsequent launches load from the cache.
+### First launch
 
-## Notarize & distribute
+Benshi is free and open source, so it isn't notarized by Apple (which requires a paid developer account). The first time you open it, macOS will ask you to confirm:
 
-Right now Benshi is ad-hoc signed for local use, so other Macs will reject it with a Gatekeeper warning (`spctl` reports `rejected`). Fixing that means joining the Apple Developer Program, signing with a **Developer ID Application** certificate, and notarizing.
+1. Open Benshi from Applications. If macOS says it can't verify the app, click **Done**.
+2. Open **System Settings → Privacy & Security**, scroll down to Security, click **Open Anyway**, and confirm.
+3. Click **Start** in the caption bar. When macOS asks, allow **Screen & System Audio Recording** — then play something and watch the captions appear.
 
-**What it costs**
+You only need to do this once. Benshi works the same whether installed with Homebrew or downloaded directly.
 
-- **Apple Developer Program: 99 USD per membership year** (billed in local currency where available; taxes may apply). This is the only mandatory cost. Fee waivers exist for eligible nonprofits, accredited educational institutions, and government entities.
-- **Notarization itself has no per-submission fee** — it is included with the membership. Signing certificates and Apple's `notarytool`/`stapler` tools are free. You do **not** need to buy hardware or extra software; `notarytool`, `stapler`, and `spctl` are already installed on this Mac via the Command Line Tools.
-- Optional: a domain name if you want a download page — GitHub Releases is free.
-- Individual and organization enrollments are the same price; organizations also need a free D-U-N-S number and a legal entity. Individual enrollment is faster for a personal project.
+## How to use Benshi
 
-**Steps**
+1. Launch Benshi — the control bar appears at the bottom of your screen.
+2. Hit **Start** and play a video, movie, call or anything with audio.
+3. Drag the **Move** pill to put the bar wherever you like.
+4. Click the **slider icon** to open Settings: customize how captions look, choose a model, manage downloads, or switch model downloads off.
+5. Click **✕** on the bar to close it and stop captioning. Bring it back anytime from the menu bar icon → **Show Captions Bar**.
 
-1. **Enroll** at [developer.apple.com/programs](https://developer.apple.com/programs) ($99/year). Use an Apple ID with two-factor authentication. For direct download (not the Mac App Store), you get a **Developer ID Application** certificate.
-2. **Create and install the certificate.** In [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/certificates/list) choose **Developer ID Application**, upload a CSR (Keychain Access → Certificate Assistant → Request a Certificate From a Certificate Authority), download the `.cer`, and double-click to install it in your login keychain. Confirm it is visible:
-   ```bash
-   security find-identity -v -p codesigning
-   ```
-3. **Store notary credentials once.** Create an app-specific password at [appleid.apple.com](https://appleid.apple.com) (Sign-In and Security → App-Specific Passwords), find your Team ID in the developer account membership page, then:
-   ```bash
-   xcrun notarytool store-credentials "benshi-notary" \
-     --apple-id "you@example.com" \
-     --team-id "YOUR_TEAM_ID" \
-     --password "your-app-specific-password"
-   ```
-4. **Build, sign, notarize, staple, and verify** with the release script:
-   ```bash
-   DEVELOPER_ID="Developer ID Application: Your Name (TEAMID)" ./scripts/release.sh
-   ```
-   `scripts/bundle.sh` signs with `--timestamp --options runtime`, `release.sh` zips the app, submits it to `notarytool --wait`, staples the ticket with `xcrun stapler`, and runs `spctl -a -vvv -t install` plus `codesign --verify --deep --strict`. The script also creates the final `dist/Benshi.zip` after stapling so the distributed zip carries the ticket.
-5. **Share `dist/Benshi.zip`.** On another Mac, Gatekeeper should accept it without an override. Notarization is a malware scan, not a replacement for the App Sandbox; for a hardened public release, see the sandbox migration checklist in [SECURITY.md](SECURITY.md).
+## FAQ
 
-## Using Benshi
+**Does Benshi record my screen, microphone, or audio?**
+No. It captures only what your Mac is playing back, keeps audio in memory while captions are running, and discards it when you stop. It never captures your microphone, video frames, or your own audio, and it doesn't store audio or captions on disk.
 
-- Launch Benshi: a slim **Live Captions** control bar appears at the bottom of the screen (or wherever you last dragged it).
-- Click **Start** on the bar (or the menu bar icon) to start captioning. **Stop** ends the session.
-- Drag the **≡ handle** on the left of the bar to move it. Benshi remembers the position; **Snap to position** in Settings → Layout returns it to the preset placement.
-- Click **✕** on the bar to close the bar and stop captioning. Reopen it from the menu bar icon → **Show Captions Bar**.
-- The bar is the status display too: `LIVE CAPTIONS · MODEL NAME`, a small waveform, and live captions when running; `LIVE CAPTIONS · Off` when idle.
-- Menu bar icon → **Customize Benshi…** / **Manage Models…** opens Settings:
-  - **Appearance** — font design/weight/size, text color presets + picker, glass tint, corner radius, header.
-  - **Layout** — 2 or 3 lines, panel width, bottom/center/top position, edge margin, snap back to preset.
-  - **Models** — privacy switch, download/delete/select models, language, chunk tier and transcript mode.
-  - **About** — how it works and shortcuts to the log and model cache.
-- Changes apply live to the running overlay. The Settings preview uses your real style and, while captions are running, your live lines.
+**Does it need the internet?**
+Only to download a model the first time (and for Apple's optional non-English speech assets). After that Benshi works fully offline. Turn **Allow model downloads** off in Settings → Models to stop all network access.
 
-## Test engines from the CLI
+**What Mac do I need?**
+An Apple silicon Mac (M1 or newer) running macOS 26 (Tahoe) or later.
 
-```bash
-# Caption line-break formatter
-swift run -c release benshi-cli format
+**Why does macOS warn me the first time I open Benshi?**
+Apple charges a yearly developer fee to notarize apps. Benshi is a free open-source project, so it skips that cost. Approving it once in **System Settings → Privacy & Security → Open Anyway** lets macOS know you trust it.
 
-# Installed model cache
-swift run -c release benshi-cli models
+**Why choose Benshi over Apple Live Captions?**
+Both run on-device. Benshi's big difference is **model choice** — use Apple's built-in SpeechAnalyzer with zero download, or pick a different model for your language, accuracy needs, and Mac. Plus you get full control over how captions look and where they sit, right from the bar.
 
-# Streaming engines
-swift run -c release benshi-cli transcribe /path/to/audio.wav
-swift run -c release benshi-cli nemotron /path/to/audio.wav
-swift run -c release benshi-cli nemotron-multi fr-FR /path/to/audio.wav 1120
-swift run -c release benshi-cli cohere /path/to/audio.wav        # real-time paced rolling engine
-swift run -c release benshi-cli cohere-batch /path/to/audio.wav  # one-shot window
-swift run -c release benshi-cli apple /path/to/audio.wav en-US   # built-in Apple SpeechAnalyzer
-```
+**Will it work with streaming services?**
+Benshi works with most audio on your Mac, including YouTube, video players, browsers, calls and games. Some DRM-protected players block all apps from capturing their system audio.
 
-## Privacy & security
+**Something isn't working. How do I report it or help out?**
+Open an issue on [GitHub](https://github.com/aalhadsawane/benshi/issues) with your macOS version, Mac, selected model and what happened. Want to contribute code, a model or docs? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- **No telemetry or analytics SDKs.** Audio and transcripts never leave this Mac.
-- **Transcripts are not logged.** `~/Library/Logs/Benshi.log` contains metadata only, is owner-only (`0600`), and is capped at 512 KB. Set `BENSHI_DEBUG_TRANSCRIPTS=1` when launching from a terminal only if you explicitly want transcript lines in the local log.
-- **Audio never hits disk.** Captured PCM stays in memory and is discarded when you stop.
-- **Download-only network.** Network access is used only for model downloads from `https://huggingface.co` and Apple's system speech assets. The app locks the downloader to public Hugging Face and clears shell `HF_TOKEN`/registry overrides at launch, so tokens and alternate registries from your shell are never used. Turn off **Allow model downloads** in Settings → Models to refuse all downloads; installed models keep working. Missing models then show a clear message instead of fetching.
-- **Verified offline live session:** with downloads turned off, an installed model ran live captions with zero open network sockets, wrote no audio or caption text to disk, and kept `Benshi.log` metadata-only at `0600`.
-- **Hardened runtime** on the signed app; one pinned third-party dependency (`FluidAudio 0.18.6`), with no transitive package dependencies.
-- **Least-privilege capture**: microphone capture is explicitly disabled and Benshi's own audio is excluded.
+## Contributing
 
-Full threat model, guarantees, audit notes and pre-distribution checklist: [SECURITY.md](SECURITY.md).
-
-## Notes
-
-- ScreenCaptureKit requires Screen Recording permission even for audio-only capture.
-- Some DRM-protected players block system audio capture.
-- Downloaded model cache lives in `~/Library/Application Support/FluidAudio/Models`.
-- Logs live in `~/Library/Logs/Benshi.log`.
-- Parakeet EOU and Nemotron Streaming 0.6B are English-only. Cohere Nano's 14 languages are detected automatically; Nemotron Multilingual uses the language selected in Model Settings.
-- The local development build is ad-hoc signed for this Mac (not notarized, not App Sandboxed). See SECURITY.md for the release checklist.
+Benshi is open source and licensed under the [MIT License](LICENSE). Contributions of every size are welcome — bug fixes, new speech models, UI ideas, docs and testing. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get set up, and please report security or privacy issues privately as described in [SECURITY.md](SECURITY.md).

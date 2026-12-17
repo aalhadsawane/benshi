@@ -875,7 +875,7 @@ struct AboutSettingsView: View {
                     .padding(.vertical, 8)
                 }
 
-                Text("Version 0.3.1")
+                Text("Version 0.4.0")
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
