@@ -142,7 +142,9 @@ Benshi is distributed free via GitHub Releases and a Homebrew tap (no paid Apple
 5. Check the install path:
    ```bash
    brew tap aalhadsawane/benshi
-   brew audit --cask aalhadsawane/benshi/benshi
+   brew trust aalhadsawane/benshi   # once on Homebrew 7+
+   brew audit --cask --online aalhadsawane/benshi/benshi
+   brew style aalhadsawane/benshi
    brew fetch --cask aalhadsawane/benshi/benshi
    ```
 6. Because the build is not notarized, users approve the first launch once in **System Settings → Privacy & Security → Open Anyway**; the cask caveats and README explain this.

@@ -71,6 +71,7 @@ Want the full details? [SECURITY.md](SECURITY.md) has the complete privacy guara
 
 ```bash
 brew tap aalhadsawane/benshi
+brew trust aalhadsawane/benshi   # one-time on Homebrew 7+; older versions can skip
 brew install --cask benshi
 ```
 
