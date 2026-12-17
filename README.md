@@ -12,6 +12,12 @@ Fully on-device. Pick your own speech model. No account, no cloud, no tracking.
 
 ![Benshi's floating caption bar showing live captions over a video](docs/screenshots/caption-bar.png)
 
+## Subtitles for everything you watch
+
+Turn on a YouTube video, a movie, a lecture, a live stream, a call, or a game — if your Mac can play it, Benshi captions it in a sleek frosted bar right over your screen.
+
+Unlike Apple's Live Captions, Benshi lets **you pick the speech model**: fastest English, eight-language streaming, automatic 14-language detection, or a zero-download model built into macOS. Choose whichever fits the moment.
+
 ## Install
 
 **Needs:** Apple silicon Mac (M1 or newer), macOS 26 (Tahoe) or later.
